@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reaction time test</title>
+<style>
+    * { box-sizing: border-box; margin: 0; }
+
+    body {
+        font-family: system-ui, sans-serif;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        background: #14161a;
+        color: #fff;
+    }
+
+    #pad {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 24px;
+        cursor: pointer;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        transition: none;
+    }
+
+    #pad.idle { background: #2b6cff; }
+    #pad.waiting { background: #e5383b; }
+    #pad.go { background: #2ecc71; }
+    #pad.early { background: #f59e0b }
+    #pad.result { background: #2b6cff; }
+
+    #big    { font-size: clamp(2rem, 8vw, 4rem); font-weight: 800; }
+    #small  { margin-top: 12px; font-size: 1.1rem; opacity: 0.85; }
+
+    #stats {
+        display: flex;
+        justify-content: space-around;
+        gap: 8px;
+        padding: 16px;
+        background: #1d2026;
+    }
+    .stat { text-align: center; }
+    .stat b { display: block; font-size: 1.4rem; }
+    .stat span { font-size: 0.8rem; opacity: 0.6; }
+    #reset {
+        background: none;
+        border: 1px solid #444;
+        color: #aaa;
+        padding: 8px 14px;
+        border-radius: 8px;
+        cursor: pointer;
+        align-self: center;
+    }
+</style>
+</head>
+<body>
+
+<div id="pad" class="idle">
+    <div id="big">Reaction Test</div>
+    <div id="small">Tap to start.</div>
+</div>
+
+<div id="stats">
+    <div class="stat"><b id="last">-</b><span>Last</span></div>
+    <div class="stat"><b id="best">-</b><span>Best</span></div>
+    <div class="stat"><b id="avg">-</b><span>Avg</span></div>
+    <button id="reset">Reset</button>
+</div>
+
+<script>
+    const pad = document.getElementById("pad");
+    const big = document.getElementById("big");
+    const small = document.getElementById("small");
+
+    let state = 'idle';
+    let timeoutId = null;
+    let startTime = 0;
+
+    let times = []
+    try { times = JSON.parse(localStorage.getItem("rt_times")) || []; } catch (e) {}
+
+    function save() {
+        try { localStorage.setItem("rt_times", JSON.stringify(times)); } catch (e) {}
+    }
+
+    function updateStats() {
+        const last = times[times.length - 1];
+        const best = Math.min(...times);
+        const recent = times.slice(-5);
+        const avg = recent.reduce((a, b) => a + b, 0) / recent.length;
+
+        document.getElementById("last").textContent = times.length ? last + " ms" : "-";
+        document.getElementById("best").textContent = times.length ? best + " ms" : "-";
+        document.getElementById("avg").textContent = times.length ? Math.round(avg) + " ms" : "-";
+    }
+
+    function rank(ms) {
+        if (ms < 150) return "Crazy bro!";
+        if (ms < 180) return "Future eSports player!";
+        if (ms < 200) return "Nice!";
+        if (ms < 250) return "Average!";
+        if (ms < 300) return "Slow, not gonna lie...";
+        if (ms < 350) return "At least you tried...";
+        return "Verified turtle!"
+    }
+
+    function setState(s, cls, bigText, smallText) {
+        state = s;
+        pad.className = cls;
+        big.textContent = bigText;
+        small.textContent = smallText;
+    }
+
+    function startRound() {
+        setState("waiting", "waiting", "Wait for green...", "Don't click yet!")
+        const delay = 2000 + Math.random() * 3000;
+
+        timeoutId = setTimeout(() => {
+            startTime = performance.now();
+            setState("go", "go", "Click!", "")
+        }, delay);
+    }
+
+    function handleClick() {
+        if (state === "idle" || state === "early" || state === "result") {
+            startRound();
+        } else if (state === "waiting") {
+            clearTimeout(timeoutId);
+            setState("early", "early", "Too soon!", "Tap to try again.");
+        } else if (state === "go") {
+            const ms = Math.round(performance.now() - startTime);
+            times.push(ms);
+            save();
+            updateStats();
+            setState("result", "result", ms + " ms", rank(ms) + " - Tap to go again.")
+        }
+    }
+
+    pad.addEventListener("pointerdown", handleClick);
+
+    document.getElementById("reset").addEventListener("click", () => {
+        times = []
+        save();
+        updateStats();
+    });
+
+    updateStats();
+</script>
+</body>
+</html>
